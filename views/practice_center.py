@@ -285,6 +285,7 @@ class PracticeCenter(QWidget):
         q_label = QLabel()
         q_label.setWordWrap(True)
         q_label.setTextFormat(Qt.RichText)
+        q_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         q_label.setText(MathRenderer.format_question_text(question.content))
         q_label.setStyleSheet("padding: 15px; background: white; border-radius: 6px; border: 1px solid #e1e8ed;")
         content_layout.addWidget(q_label)
@@ -295,19 +296,100 @@ class PracticeCenter(QWidget):
         if question.question_type == "选择题" and question.options:
             options = question.options.strip().split('\n')
             btn_group = QButtonGroup(answer_area)
-            for opt in options:
-                rb = QRadioButton(opt)
-                rb.setStyleSheet("padding: 6px;")
-                answer_layout.addWidget(rb)
+            for opt_idx, opt in enumerate(options):
+                opt_parts = opt.strip().split('.', 1)
+                opt_key = opt_parts[0].strip() if len(opt_parts) >= 1 else str(opt_idx + 1)
+
+                opt_row = QWidget()
+                opt_row_layout = QHBoxLayout(opt_row)
+                opt_row_layout.setContentsMargins(0, 4, 0, 4)
+                opt_row_layout.setSpacing(8)
+
+                rb = QRadioButton(opt_key + ".")
+                rb.setCursor(Qt.PointingHandCursor)
+                rb.setStyleSheet("""
+                    QRadioButton { spacing: 8px; padding: 2px; }
+                    QRadioButton::indicator { width: 18px; height: 18px; }
+                """)
+                opt_row_layout.addWidget(rb, 0, Qt.AlignTop)
+
+                opt_label = QLabel()
+                opt_label.setWordWrap(True)
+                opt_label.setTextFormat(Qt.RichText)
+                opt_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+                opt_body = opt_parts[1].strip() if len(opt_parts) >= 2 else opt.strip()
+                rendered = MathRenderer.render_to_html(opt_body, fontsize=14)
+                if '<img' in rendered:
+                    rendered_full = f'<div style="line-height:2.0; padding-top:2px;">{rendered}</div>'
+                else:
+                    rendered_full = f'<div style="line-height:1.8; padding-top:2px;">{rendered}</div>'
+                opt_label.setText(rendered_full)
+                opt_label.setStyleSheet("padding: 0;")
+                opt_label.mousePressEvent = lambda e, rb=rb: rb.setChecked(True) if not rb.isChecked() else None
+                opt_label.setCursor(Qt.PointingHandCursor)
+                opt_row_layout.addWidget(opt_label, 1)
+
                 btn_group.addButton(rb)
-                opt_key = opt.split('.')[0].strip()
-                rb.toggled.connect(lambda checked, key=opt_key, qid=question.id: self._save_answer(qid, key) if checked else None)
+                answer_layout.addWidget(opt_row)
+                rb.toggled.connect(lambda checked, key=opt_key, qid=question.id:
+                    self._save_answer(qid, key) if checked else None)
         else:
+            edit_hint = QLabel("💡 提示：可使用 \$公式\$ 语法输入LaTeX，例如：\$\lim_{x \\to 0} \frac{\sin x}{x}\$，下方会实时渲染预览")
+            edit_hint.setStyleSheet(f"color: {AppTheme.TEXT_SECONDARY}; font-size: 12px; padding: 0 4px 6px 4px;")
+            edit_hint.setWordWrap(True)
+            answer_layout.addWidget(edit_hint)
+
             answer_edit = QTextEdit()
-            answer_edit.setPlaceholderText("请输入你的答案...")
-            answer_edit.setMaximumHeight(150)
-            answer_edit.textChanged.connect(lambda: self._save_answer(question.id, self.sender().toPlainText()))
+            answer_edit.setPlaceholderText("请输入你的答案...（支持使用 $...$ 输入LaTeX公式）")
+            answer_edit.setMinimumHeight(110)
+            answer_edit.setStyleSheet("""
+                QTextEdit {
+                    background: white;
+                    border: 1px solid #e1e8ed;
+                    border-radius: 4px;
+                    padding: 8px;
+                    font-family: 'Consolas', 'Courier New', monospace;
+                    font-size: 13px;
+                    line-height: 1.6;
+                }
+                QTextEdit:focus { border: 1px solid #3498db; }
+            """)
+
+            def _mk_preview_cb(qid, edit, preview_lbl):
+                def _cb():
+                    text = edit.toPlainText()
+                    self._save_answer(qid, text)
+                    try:
+                        if '$' in text:
+                            rendered = MathRenderer.render_to_html(text, fontsize=13)
+                            html = (f'<div style="padding:10px; background:#fafbfc; '
+                                    f'border:1px dashed #ccd5db; border-radius:4px; line-height:1.9;">'
+                                    f'<span style="color:#3498db; font-size:11px; font-weight:bold;">📐 公式预览：</span><br>'
+                                    f'{rendered}</div>')
+                        else:
+                            html = (f'<div style="padding:10px; color:#7f8c8d; '
+                                    f'font-size:12px; background:#fafbfc; border:1px dashed #ccd5db; '
+                                    f'border-radius:4px;">📐 公式预览区：在上方输入 \$LaTeX公式\$ 即可在此预览</div>')
+                        preview_lbl.setText(html)
+                    except Exception:
+                        preview_lbl.setText(
+                            f'<div style="padding:10px; color:#e74c3c; font-size:12px; '
+                            f'background:#fff5f5; border:1px dashed #e74c3c; border-radius:4px;">'
+                            f'⚠ LaTeX公式解析出错，请检查语法</div>')
+                return _cb
+
+            preview_label = QLabel()
+            preview_label.setWordWrap(True)
+            preview_label.setTextFormat(Qt.RichText)
+            preview_label.setText(
+                f'<div style="padding:10px; color:#7f8c8d; font-size:12px; '
+                f'background:#fafbfc; border:1px dashed #ccd5db; border-radius:4px;">'
+                f'📐 公式预览区：在上方输入 \$LaTeX公式\$ 即可在此预览</div>'
+            )
+
+            answer_edit.textChanged.connect(_mk_preview_cb(question.id, answer_edit, preview_label))
             answer_layout.addWidget(answer_edit)
+            answer_layout.addWidget(preview_label)
 
         content_layout.addWidget(answer_area)
 
