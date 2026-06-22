@@ -43,29 +43,131 @@ class PracticeCenter(QWidget):
 
         top_layout.addStretch()
 
-        self.paper_combo = QComboBox()
-        self.paper_combo.setMinimumWidth(350)
-        self.paper_combo.currentIndexChanged.connect(self._on_paper_selected)
-        top_layout.addWidget(QLabel("选择试卷："))
-        top_layout.addWidget(self.paper_combo)
-
         self.timer_label = QLabel("03:00:00")
         self.timer_label.setFont(QFont("Arial", 22, QFont.Bold))
         self.timer_label.setStyleSheet(f"color: {AppTheme.PRIMARY_COLOR}; padding: 0 20px;")
+        self.timer_label.setVisible(False)
         top_layout.addWidget(self.timer_label)
-
-        self.start_btn = QPushButton("开始答题")
-        self.start_btn.setProperty("success", True)
-        self.start_btn.clicked.connect(self._start_exam)
-        top_layout.addWidget(self.start_btn)
 
         self.submit_btn = QPushButton("提交试卷")
         self.submit_btn.setProperty("danger", True)
+        self.submit_btn.setMinimumSize(120, 36)
         self.submit_btn.setVisible(False)
         self.submit_btn.clicked.connect(self._submit_exam)
         top_layout.addWidget(self.submit_btn)
 
         layout.addWidget(top_bar)
+
+        self.page_stack = QStackedWidget()
+
+        welcome_page = QWidget()
+        welcome_layout = QVBoxLayout(welcome_page)
+        welcome_layout.setContentsMargins(40, 40, 40, 40)
+
+        welcome_layout.addStretch(1)
+
+        welcome_title = QLabel("欢迎来到刷题中心")
+        welcome_title.setAlignment(Qt.AlignCenter)
+        welcome_title.setStyleSheet(f"font-size: 24px; font-weight: bold; color: {AppTheme.TEXT_COLOR};")
+        welcome_layout.addWidget(welcome_title)
+
+        welcome_sub = QLabel("选择一套试卷，模拟考场环境进行答题")
+        welcome_sub.setAlignment(Qt.AlignCenter)
+        welcome_sub.setStyleSheet(f"font-size: 14px; color: {AppTheme.TEXT_SECONDARY}; margin-bottom: 30px;")
+        welcome_layout.addWidget(welcome_sub)
+
+        select_area = QFrame()
+        select_area.setStyleSheet(f"""
+            QFrame {{
+                background-color: {AppTheme.CARD_COLOR};
+                border: 2px dashed {AppTheme.BORDER_COLOR};
+                border-radius: 12px;
+                padding: 30px;
+            }}
+        """)
+        select_layout = QVBoxLayout(select_area)
+        select_layout.setContentsMargins(40, 30, 40, 30)
+
+        select_label = QLabel("选择试卷")
+        select_label.setAlignment(Qt.AlignCenter)
+        select_label.setStyleSheet(f"font-size: 16px; font-weight: bold; color: {AppTheme.TEXT_COLOR};")
+        select_layout.addWidget(select_label)
+
+        combo_row = QHBoxLayout()
+        combo_row.addStretch()
+        self.paper_combo = QComboBox()
+        self.paper_combo.setMinimumWidth(400)
+        self.paper_combo.setMinimumHeight(40)
+        self.paper_combo.setStyleSheet(f"""
+            QComboBox {{
+                font-size: 14px;
+                padding: 8px 12px;
+                border: 1px solid {AppTheme.BORDER_COLOR};
+                border-radius: 6px;
+                background-color: white;
+            }}
+            QComboBox::drop-down {{
+                border: none;
+                width: 30px;
+            }}
+        """)
+        self.paper_combo.currentIndexChanged.connect(self._on_paper_selected)
+        combo_row.addWidget(self.paper_combo)
+        combo_row.addStretch()
+        select_layout.addLayout(combo_row)
+
+        select_layout.addSpacing(20)
+
+        self.start_btn = QPushButton("🎯  开始答题")
+        self.start_btn.setMinimumSize(240, 56)
+        self.start_btn.setCursor(Qt.PointingHandCursor)
+        self.start_btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {AppTheme.SUCCESS_COLOR};
+                color: white;
+                border: none;
+                border-radius: 8px;
+                font-size: 18px;
+                font-weight: bold;
+                padding: 12px 40px;
+            }}
+            QPushButton:hover {{
+                background-color: #219150;
+            }}
+            QPushButton:pressed {{
+                background-color: #1a7a40;
+            }}
+        """)
+        self.start_btn.clicked.connect(self._start_exam)
+        select_row = QHBoxLayout()
+        select_row.addStretch()
+        select_row.addWidget(self.start_btn)
+        select_row.addStretch()
+        select_layout.addLayout(select_row)
+
+        select_layout.addSpacing(10)
+
+        self.paper_info_label = QLabel("")
+        self.paper_info_label.setAlignment(Qt.AlignCenter)
+        self.paper_info_label.setStyleSheet(f"font-size: 12px; color: {AppTheme.TEXT_SECONDARY};")
+        select_layout.addWidget(self.paper_info_label)
+
+        welcome_layout.addWidget(select_area)
+
+        tips_label = QLabel("💡 提示：答题过程中可随时标记掌握程度（已掌握/存疑/未懂），标记为存疑或未懂的题目将自动归入错题本")
+        tips_label.setAlignment(Qt.AlignCenter)
+        tips_label.setWordWrap(True)
+        tips_label.setStyleSheet(f"font-size: 12px; color: {AppTheme.TEXT_SECONDARY}; margin-top: 20px; padding: 0 60px;")
+        welcome_layout.addWidget(tips_label)
+
+        welcome_layout.addStretch(2)
+
+        self.page_stack.addWidget(welcome_page)
+
+        self.exam_page = QWidget()
+        exam_layout = QVBoxLayout(self.exam_page)
+        exam_layout.setContentsMargins(0, 0, 0, 0)
+        exam_layout.setSpacing(0)
 
         splitter = QSplitter(Qt.Horizontal)
 
@@ -95,20 +197,16 @@ class PracticeCenter(QWidget):
         self.question_stack = QStackedWidget()
         self.right_layout.addWidget(self.question_stack, 1)
 
-        empty_page = QWidget()
-        empty_layout = QVBoxLayout(empty_page)
-        empty_label = QLabel("请选择试卷并点击「开始答题」")
-        empty_label.setAlignment(Qt.AlignCenter)
-        empty_label.setStyleSheet(f"color: {AppTheme.TEXT_SECONDARY}; font-size: 16px;")
-        empty_layout.addWidget(empty_label)
-        self.question_stack.addWidget(empty_page)
-
         splitter.addWidget(right_panel)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 4)
         splitter.setSizes([200, 800])
 
-        layout.addWidget(splitter, 1)
+        exam_layout.addWidget(splitter, 1)
+
+        self.page_stack.addWidget(self.exam_page)
+
+        layout.addWidget(self.page_stack, 1)
 
     def _load_papers(self):
         papers = self.question_service.get_all_exam_papers()
@@ -120,6 +218,13 @@ class PracticeCenter(QWidget):
         paper_id = self.paper_combo.itemData(index)
         if paper_id:
             self.current_paper = self.question_service.get_exam_paper_by_id(paper_id)
+            if self.current_paper:
+                questions = self.question_service.get_questions_by_paper(self.current_paper.id)
+                self.paper_info_label.setText(
+                    f"{self.current_paper.year}年 | {self.current_paper.subject} | "
+                    f"共{len(questions)}题 | 满分{self.current_paper.total_score}分 | "
+                    f"时长{self.current_paper.duration}分钟"
+                )
 
     def _start_exam(self):
         if not self.current_paper:
@@ -134,8 +239,8 @@ class PracticeCenter(QWidget):
         self.current_question_index = 0
         self.answers = {}
 
-        while self.question_stack.count() > 1:
-            self.question_stack.removeWidget(self.question_stack.widget(1))
+        while self.question_stack.count() > 0:
+            self.question_stack.removeWidget(self.question_stack.widget(0))
 
         self.question_list.clear()
         for i, q in enumerate(self.current_questions):
@@ -154,7 +259,10 @@ class PracticeCenter(QWidget):
 
         self.start_btn.setVisible(False)
         self.submit_btn.setVisible(True)
+        self.timer_label.setVisible(True)
         self.paper_combo.setEnabled(False)
+
+        self.page_stack.setCurrentIndex(1)
 
         self._show_question(0)
 
@@ -268,7 +376,7 @@ class PracticeCenter(QWidget):
 
     def _show_question(self, index):
         self.current_question_index = index
-        self.question_stack.setCurrentIndex(index + 1)
+        self.question_stack.setCurrentIndex(index)
         self.question_list.setCurrentRow(index)
 
     def _on_question_clicked(self, item):
@@ -348,15 +456,17 @@ class PracticeCenter(QWidget):
         if hasattr(self, 'question_marks'):
             del self.question_marks
 
-        while self.question_stack.count() > 1:
-            self.question_stack.removeWidget(self.question_stack.widget(1))
-        self.question_stack.setCurrentIndex(0)
+        while self.question_stack.count() > 0:
+            self.question_stack.removeWidget(self.question_stack.widget(0))
         self.question_list.clear()
 
         self.start_btn.setVisible(True)
         self.submit_btn.setVisible(False)
+        self.timer_label.setVisible(False)
         self.paper_combo.setEnabled(True)
         self.timer_label.setText("03:00:00")
+
+        self.page_stack.setCurrentIndex(0)
 
         if self.timer:
             self.timer.stop()

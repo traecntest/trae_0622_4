@@ -9,7 +9,32 @@ from services import StatisticsService
 
 import matplotlib
 matplotlib.use('QtAgg')
-matplotlib.rcParams['font.sans-serif'] = ['DejaVu Sans', 'SimHei', 'Microsoft YaHei', 'Arial Unicode MS']
+import matplotlib.font_manager as fm
+try:
+    fm.fontManager.__init__()
+except Exception:
+    pass
+_chinese_font = None
+for _fname in ['WenQuanYi Zen Hei', 'Droid Sans Fallback', 'Noto Sans CJK SC', 'SimHei', 'Microsoft YaHei']:
+    try:
+        _found = fm.findfont(fm.FontProperties(family=_fname), fallback_to_default=False)
+        if _found and 'DejaVu' not in _found:
+            _chinese_font = _fname
+            break
+    except Exception:
+        continue
+if _chinese_font is None:
+    for _fp in fm.findSystemFonts():
+        try:
+            _prop = fm.FontProperties(fname=_fp)
+            _name_lower = _prop.get_name().lower()
+            if any(c in _name_lower for c in ['cjk', 'hei', 'song', 'kai', 'yuan', 'wenquan', 'droid', 'noto']):
+                _chinese_font = _prop.get_name()
+                break
+        except Exception:
+            pass
+_font_list = [_chinese_font, 'DejaVu Sans'] if _chinese_font else ['DejaVu Sans']
+matplotlib.rcParams['font.sans-serif'] = _font_list
 matplotlib.rcParams['axes.unicode_minus'] = False
 import warnings
 warnings.filterwarnings('ignore', category=UserWarning)
@@ -18,7 +43,7 @@ from matplotlib.figure import Figure
 import matplotlib.pyplot as plt
 import numpy as np
 
-plt.rcParams['font.sans-serif'] = ['SimHei', 'DejaVu Sans']
+plt.rcParams['font.sans-serif'] = _font_list
 plt.rcParams['axes.unicode_minus'] = False
 
 
